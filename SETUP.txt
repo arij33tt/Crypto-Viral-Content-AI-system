@@ -1,0 +1,100 @@
+================================
+CRYPTO VIRAL CONTENT AI - SETUP
+================================
+
+1. CLONE THE REPO
+------------------
+git clone <your-repo-url>
+cd crypto-content-ai
+
+2. INSTALL PYTHON DEPENDENCIES
+-------------------------------
+pip install -r requirements.txt
+
+
+3. INSTALL OLLAMA (free local AI - recommended)
+------------------------------------------------
+This is the AI engine. Without this or Gemini (step 4), you only get
+basic template output, not real AI-generated ideas.
+
+- Download:  https://ollama.com/download
+- Run the installer (default options are fine)
+- Pull a model:
+    ollama pull llama3.2
+- Check it worked:
+    ollama list
+  You should see llama3.2 listed. No need to manually start anything -
+  Ollama runs in the background automatically after install.
+
+
+4. OR USE GEMINI INSTEAD (free cloud AI)
+------------------------------------------
+Use this if you don't want to install anything locally, or if you're
+deploying the app online (Ollama can't run on free hosting).
+
+- Go to:  https://aistudio.google.com/apikey
+  (NOT console.cloud.google.com -> Credentials. That path does not
+  give you free-tier quota and will throw a quota error.)
+- Sign in with a Google account
+- Click "Create API key"
+- Copy the key
+
+
+5. GET A YOUTUBE API KEY (optional - only for live YouTube data)
+--------------------------------------------------------------------
+Reddit and news sources need no key at all. Skip this if you don't
+care about YouTube data.
+
+- Go to:  https://console.cloud.google.com
+- Create or select a project
+- Search "YouTube Data API v3" in the top search bar -> click it -> Enable
+- Go to "Credentials" in the left sidebar
+- Click "Create Credentials" -> "API key"
+- Copy the key
+
+
+6. CONFIGURE YOUR KEYS
+------------------------
+Copy the example env file:
+    Windows:    copy .env.example .env
+    Mac/Linux:  cp .env.example .env
+
+Open .env in any text editor and paste in whatever keys you got:
+    YOUTUBE_API_KEY=your_key_here
+    GEMINI_API_KEY=your_key_here
+
+Leave a line blank if you're not using that one. If you're using Ollama,
+you don't need to put anything for GEMINI_API_KEY.
+
+
+7. RUN IT
+----------
+Quick test, no setup needed, uses sample data:
+    python main.py --mock
+
+Run with real Reddit + News + YouTube data:
+    python main.py
+
+Skip YouTube if you didn't set up that key:
+    python main.py --sources reddit news
+
+Run the interactive dashboard instead of the terminal:
+    streamlit run app.py
+  Opens automatically in your browser at http://localhost:8501
+
+
+8. CHECK YOUR RESULTS
+------------------------
+output/content_ideas.md     <- open this first, human-readable report
+output/content_ideas.json
+output/patterns.json
+
+
+================================
+MINIMUM TO GET REAL AI OUTPUT
+================================
+Python + requirements.txt installed
+   + (Ollama running  OR  a Gemini API key in .env)
+
+Everything else (YouTube key, dashboard, deployment) is extra and
+the system works fine without it.

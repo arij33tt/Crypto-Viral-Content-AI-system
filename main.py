@@ -1,0 +1,148 @@
+"""
+Main orchestrator.
+
+Usage:
+    python main.py                  # live run (Reddit + News always work with no keys;
+                                     #            YouTube works if YOUTUBE_API_KEY is set)
+    python main.py --mock           # offline demo using bundled sample data
+    python main.py --no-llm         # skip Ollama, force the free rule-based generator
+    python main.py --sources reddit news     # only run specific collectors
+"""
+import argparse
+import json
+import os
+from datetime import datetime
+
+from config import OUTPUT_DIR
+from analyzer import analyze
+from generator import generate
+
+
+def run_collectors(sources):
+    items = []
+    if "reddit" in sources:
+        from collectors import reddit_collector
+        print("[1/3] Collecting from Reddit (free, no key needed)...")
+        items += reddit_collector.collect()
+    if "youtube" in sources:
+        from collectors import youtube_collector
+        print("[2/3] Collecting from YouTube...")
+        items += youtube_collector.collect()
+    if "news" in sources:
+        from collectors import news_collector
+        print("[3/3] Collecting from crypto news RSS feeds (free, no key needed)...")
+        items += news_collector.collect()
+    return items
+
+
+def load_mock_data():
+    path = os.path.join(os.path.dirname(__file__), "data", "mock_data.json")
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def render_markdown(patterns, ideas):
+    md = []
+    md.append(f"# Viral Crypto Content Ideas\n")
+    from datetime import timezone
+    md.append(f"_Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} | ideas by: `{ideas.get('_generated_by')}` | based on {patterns['total_items_analyzed']} analyzed posts_\n")
+
+    md.append("## 📊 Pattern Insights\n")
+    md.append("**Top performing hook styles:**\n")
+    for h in patterns["top_hooks"][:5]:
+        md.append(f"- `{h['pattern']}` — {h['description']} (seen {h['count']}x, avg engagement {h['avg_engagement']})")
+    md.append("\n**Trending topics right now:**\n")
+    for t in patterns["top_topics"][:6]:
+        md.append(f"- {t['topic']} (seen {t['count']}x, avg engagement {t['avg_engagement']})")
+    md.append("\n**Common storytelling structures:**\n")
+    for s in patterns["top_structures"][:5]:
+        md.append(f"- {s['structure']} ({s['count']}x)")
+
+    md.append("\n## 🎬 Instagram Reel Ideas\n")
+    for i, idea in enumerate(ideas["instagram_reels"], 1):
+        md.append(f"### Reel {i}: {idea['hook']}")
+        md.append(f"- **Topic:** {idea['topic']}")
+        md.append(f"- **Angle:** {idea['angle']}")
+        if idea.get("script_outline"):
+            md.append("- **Script outline:**")
+            for beat in idea["script_outline"]:
+                md.append(f"  - {beat}")
+        md.append("")
+
+    md.append("## 📺 YouTube Video Ideas\n")
+    for i, idea in enumerate(ideas["youtube_videos"], 1):
+        md.append(f"### Video {i}: {idea['hook']}")
+        md.append(f"- **Topic:** {idea['topic']}")
+        md.append(f"- **Angle:** {idea['angle']}\n")
+
+    md.append("## 🧵 Twitter/X Thread Ideas\n")
+    for i, idea in enumerate(ideas["twitter_threads"], 1):
+        md.append(f"### Thread {i}: {idea['hook']}")
+        md.append(f"- **Topic:** {idea['topic']}")
+        md.append(f"- **Angle:** {idea['angle']}\n")
+
+    return "\n".join(md)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="AI-powered viral crypto content idea generator")
+    parser.add_argument("--mock", action="store_true", help="use bundled sample data instead of live scraping")
+    parser.add_argument("--no-llm", action="store_true", help="force the free rule-based generator (skip Ollama)")
+    parser.add_argument("--sources", nargs="+", default=["reddit", "youtube", "news"],
+                         choices=["reddit", "youtube", "news"], help="which collectors to run")
+    parser.add_argument("--brand", default="", help="optional brand/context string for the LLM prompt")
+    args = parser.parse_args()
+
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    print("=" * 60)
+    print("CRYPTO VIRAL CONTENT AI - PIPELINE START")
+    print("=" * 60)
+
+    if args.mock:
+        print("[mode] MOCK - using bundled sample data (no internet/API keys needed)\n")
+        items = load_mock_data()
+    else:
+        print(f"[mode] LIVE - collecting from: {', '.join(args.sources)}\n")
+        items = run_collectors(args.sources)
+
+    if not items:
+        print("\nNo data collected. Try --mock to test the pipeline offline, "
+              "or check your internet connection / API keys.")
+        return
+
+    print(f"\nTotal items collected: {len(items)}")
+
+    print("\nAnalyzing patterns (hooks, topics, structures)...")
+    patterns = analyze(items)
+
+    print("Generating content ideas...")
+    ideas = generate(patterns, brand_context=args.brand, force_fallback=args.no_llm)
+    print(f"  generated by: {ideas.get('_generated_by')}")
+
+    # Save outputs
+    raw_path = os.path.join(OUTPUT_DIR, "raw_collected_data.json")
+    patterns_path = os.path.join(OUTPUT_DIR, "patterns.json")
+    ideas_path = os.path.join(OUTPUT_DIR, "content_ideas.json")
+    md_path = os.path.join(OUTPUT_DIR, "content_ideas.md")
+
+    with open(raw_path, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2, default=str)
+    with open(patterns_path, "w", encoding="utf-8") as f:
+        json.dump(patterns, f, indent=2)
+    with open(ideas_path, "w", encoding="utf-8") as f:
+        json.dump(ideas, f, indent=2)
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(render_markdown(patterns, ideas))
+
+    print("\n" + "=" * 60)
+    print("DONE. Output written to:")
+    print(f"  {raw_path}")
+    print(f"  {patterns_path}")
+    print(f"  {ideas_path}")
+    print(f"  {md_path}  <-- human-readable report, open this first")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+    main()
